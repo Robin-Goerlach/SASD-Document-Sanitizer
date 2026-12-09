@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - '.chat-export/**'
+      - '.chat-export2/**'
       - '.github/workflows/generate-chat-transcript.yml'
 
 permissions:
@@ -23,21 +24,42 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install PDF renderer
+      - name: Install pinned PDF renderer
         run: |
           python -m pip install --upgrade pip
-          pip install mistune weasyprint
+          pip install mistune==3.2.1 weasyprint==68.0
 
-      - name: Reconstruct transcript generator
+      - name: Reconstruct and verify transcript generator
         run: |
-          cat .chat-export/part*.b64 | base64 -d > /tmp/generate_chat_pdf.py
+          cat \
+            .chat-export/part01.b64 \
+            .chat-export/part02.b64 \
+            .chat-export/part03.b64 \
+            .chat-export/part04.b64 \
+            .chat-export2/s01.b64 \
+            .chat-export2/s02.b64 \
+            .chat-export2/s03a.b64 \
+            .chat-export2/s03b.b64 \
+            .chat-export2/s04.b64 \
+            .chat-export2/s05.b64 \
+            .chat-export2/s06.b64 \
+            .chat-export2/s07.b64 \
+            .chat-export2/s08.b64 \
+            .chat-export2/s09.b64 \
+            .chat-export2/s10.b64 \
+            .chat-export2/s11.b64 \
+            .chat-export2/s12.b64 \
+            .chat-export2/s13.b64 \
+            | base64 -d > /tmp/generate_chat_pdf.py
+          echo "dd584780db283f908e6429847feb2bd46f204c40aab5dfa8b9f9defc771f5ef7  /tmp/generate_chat_pdf.py" | sha256sum -c -
           mkdir -p "$GITHUB_WORKSPACE/.tmp" "$GITHUB_WORKSPACE/docs"
           sed -i "s#/mnt/data/#$GITHUB_WORKSPACE/.tmp/#g" /tmp/generate_chat_pdf.py
 
       - name: Generate transcript PDF
         run: |
           python /tmp/generate_chat_pdf.py
-          weasyprint "$GITHUB_WORKSPACE/.tmp/SASD-Document-Sanitizer-Chat-Transkript.html"                      "$GITHUB_WORKSPACE/docs/SASD-Document-Sanitizer-Chat-Transkript.pdf"
+          weasyprint "$GITHUB_WORKSPACE/.tmp/SASD-Document-Sanitizer-Chat-Transkript.html" \
+                     "$GITHUB_WORKSPACE/docs/SASD-Document-Sanitizer-Chat-Transkript.pdf"
 
       - name: Commit generated PDF
         run: |
