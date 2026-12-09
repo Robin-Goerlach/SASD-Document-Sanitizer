@@ -1,0 +1,49 @@
+name: Generate chat transcript PDF
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.chat-export/**'
+      - '.github/workflows/generate-chat-transcript.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install PDF renderer
+        run: |
+          python -m pip install --upgrade pip
+          pip install mistune weasyprint
+
+      - name: Reconstruct transcript generator
+        run: |
+          cat .chat-export/part*.b64 | base64 -d > /tmp/generate_chat_pdf.py
+          mkdir -p "$GITHUB_WORKSPACE/.tmp" "$GITHUB_WORKSPACE/docs"
+          sed -i "s#/mnt/data/#$GITHUB_WORKSPACE/.tmp/#g" /tmp/generate_chat_pdf.py
+
+      - name: Generate transcript PDF
+        run: |
+          python /tmp/generate_chat_pdf.py
+          weasyprint "$GITHUB_WORKSPACE/.tmp/SASD-Document-Sanitizer-Chat-Transkript.html"                      "$GITHUB_WORKSPACE/docs/SASD-Document-Sanitizer-Chat-Transkript.pdf"
+
+      - name: Commit generated PDF
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/SASD-Document-Sanitizer-Chat-Transkript.pdf
+          git diff --cached --quiet && exit 0
+          git commit -m "Add chat transcript PDF"
+          git push
