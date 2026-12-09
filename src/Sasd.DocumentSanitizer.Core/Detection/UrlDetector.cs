@@ -4,7 +4,7 @@ namespace Sasd.DocumentSanitizer.Core.Detection;
 
 public sealed class UrlDetector : RegexDetector
 {
-    private const string Pattern = @"(?<url>https?://[^s<>""']+)";
+    private const string Pattern = @"\b(?<url>https?://[^\s<>""']+)";
 
     public UrlDetector()
         : base("detector.url.v1", Pattern, RegexOptions.IgnoreCase)
