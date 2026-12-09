@@ -7,7 +7,7 @@ namespace Sasd.DocumentSanitizer.Core.Detection;
 public sealed class IpAddressDetector : RegexDetector
 {
     private const string Pattern =
-        @"(?<![A-F0-9:.])(?<ip>(?:d{1,3}.){3}d{1,3}|(?:[A-F0-9]{0,4}:){2,7}[A-F0-9]{0,4})(?![A-F0-9:.])";
+        @"(?<![A-F0-9:.])(?<ip>(?:\d{1,3}\.){3}\d{1,3}|(?:[A-F0-9]{0,4}:){2,7}[A-F0-9]{0,4})(?![A-F0-9:.])";
 
     public IpAddressDetector()
         : base("detector.ip.v1", Pattern, RegexOptions.IgnoreCase)
