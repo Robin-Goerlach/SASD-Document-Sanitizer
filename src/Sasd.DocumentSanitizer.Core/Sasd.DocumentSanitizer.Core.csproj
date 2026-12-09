@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Sasd.DocumentSanitizer.Core</AssemblyName>
+    <RootNamespace>Sasd.DocumentSanitizer.Core</RootNamespace>
+  </PropertyGroup>
+</Project>

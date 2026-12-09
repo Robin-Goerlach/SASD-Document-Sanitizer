@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>sasd-sanitize</AssemblyName>
+    <RootNamespace>Sasd.DocumentSanitizer.Cli</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Sasd.DocumentSanitizer.Core\Sasd.DocumentSanitizer.Core.csproj" />
+  </ItemGroup>
+</Project>
