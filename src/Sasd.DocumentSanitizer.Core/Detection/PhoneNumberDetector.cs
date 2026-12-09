@@ -9,7 +9,7 @@ namespace Sasd.DocumentSanitizer.Core.Detection;
 public sealed class PhoneNumberDetector : RegexDetector
 {
     private const string Pattern =
-        @"(?<!w)(?<phone>(?:+d{1,3}[s./-]?)?(?:(?d{2,5})?[s./-])d(?:[s./-]?d){5,11})(?!w)";
+        @"(?<!\w)(?<phone>(?:\+\d{1,3}[\s./-]?)?(?:\(?\d{2,5}\)?[\s./-])\d(?:[\s./-]?\d){5,11})(?!\w)";
 
     public PhoneNumberDetector()
         : base("detector.phone.v1", Pattern)
