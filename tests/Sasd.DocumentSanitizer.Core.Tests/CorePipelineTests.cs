@@ -1,3 +1,4 @@
+using Xunit;
 using Sasd.DocumentSanitizer.Core.Detection;
 using Sasd.DocumentSanitizer.Core.Pseudonymization;
 using Sasd.DocumentSanitizer.Core.Sanitization;
