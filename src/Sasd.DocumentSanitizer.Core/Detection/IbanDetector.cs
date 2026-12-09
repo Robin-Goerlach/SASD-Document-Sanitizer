@@ -5,7 +5,7 @@ namespace Sasd.DocumentSanitizer.Core.Detection;
 public sealed class IbanDetector : RegexDetector
 {
     private const string Pattern =
-        @"(?<![A-Z0-9])(?<iban>[A-Z]{2}d{2}(?:[s]?[A-Z0-9]){11,30})(?![A-Z0-9])";
+        @"(?<![A-Z0-9])(?<iban>[A-Z]{2}\d{2}(?:\s?[A-Z0-9]){11,30})(?![A-Z0-9])";
 
     public IbanDetector()
         : base("detector.iban.v1", Pattern, RegexOptions.IgnoreCase)
@@ -57,7 +57,8 @@ public sealed class IbanDetector : RegexDetector
             }
 
             var numeric = ch - 'A' + 10;
-            remainder = ((remainder * 100) + numeric) % 97;
+            remainder = ((remainder * 10) + (numeric / 10)) % 97;
+            remainder = ((remainder * 10) + (numeric % 10)) % 97;
         }
 
         return remainder == 1;
