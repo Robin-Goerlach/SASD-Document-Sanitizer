@@ -5,7 +5,7 @@ namespace Sasd.DocumentSanitizer.Core.Detection;
 public sealed class EmailDetector : RegexDetector
 {
     private const string Pattern =
-        @"(?<![A-Z0-9._%+-])(?<email>[A-Z0-9._%+-]+@[A-Z0-9.-]+.[A-Z]{2,63})(?![A-Z0-9._%+-])";
+        @"(?<![A-Z0-9._%+\-])(?<email>[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,63})(?![A-Z0-9._%+\-])";
 
     public EmailDetector()
         : base("detector.email.v1", Pattern, RegexOptions.IgnoreCase)
