@@ -14,30 +14,15 @@ public sealed class DetectionPipeline
     {
         ArgumentNullException.ThrowIfNull(text);
 
-        var candidates = _detectors
+        // Detection reports candidates; it does not make policy decisions.
+        // Overlapping candidates are intentionally preserved so the review
+        // layer can explain and resolve conflicts instead of hiding them.
+        return _detectors
             .SelectMany(detector => detector.Detect(text))
-            .OrderByDescending(finding => finding.Confidence)
+            .OrderBy(finding => finding.Start)
             .ThenByDescending(finding => finding.Length)
-            .ThenBy(finding => finding.Start)
+            .ThenByDescending(finding => finding.Confidence)
             .ToArray();
-
-        // Transformation cannot safely apply overlapping edits. For the bootstrap
-        // pipeline we retain the highest-confidence/longest finding and discard
-        // overlaps. The later review model will expose these conflicts to users.
-        var accepted = new List<DetectionFinding>();
-
-        foreach (var candidate in candidates)
-        {
-            var overlaps = accepted.Any(existing =>
-                candidate.Start < existing.End && existing.Start < candidate.End);
-
-            if (!overlaps)
-            {
-                accepted.Add(candidate);
-            }
-        }
-
-        return accepted.OrderBy(finding => finding.Start).ToArray();
     }
 
     public static DetectionPipeline CreateHighConfidenceDefault() =>

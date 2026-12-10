@@ -13,6 +13,8 @@ public sealed class ReviewSession
 
     public IReadOnlyList<ReviewItem> Items => _items;
 
+    public IReadOnlyList<ReviewConflict> Conflicts => FindConflicts(_items);
+
     public static ReviewSession Create(IReadOnlyList<DetectionFinding> findings)
     {
         ArgumentNullException.ThrowIfNull(findings);
@@ -141,4 +143,32 @@ public sealed class ReviewSession
         current == ReviewState.Rejected
             ? ReviewState.Rejected
             : ReviewState.Changed;
+
+    private static IReadOnlyList<ReviewConflict> FindConflicts(
+        IReadOnlyList<ReviewItem> items)
+    {
+        var conflicts = new List<ReviewConflict>();
+
+        for (var firstIndex = 0; firstIndex < items.Count; firstIndex++)
+        {
+            var first = items[firstIndex];
+
+            for (var secondIndex = firstIndex + 1; secondIndex < items.Count; secondIndex++)
+            {
+                var second = items[secondIndex];
+
+                if (first.Finding.Start < second.Finding.End &&
+                    second.Finding.Start < first.Finding.End)
+                {
+                    conflicts.Add(
+                        new ReviewConflict(
+                            ReviewConflictType.Overlap,
+                            first.Id,
+                            second.Id));
+                }
+            }
+        }
+
+        return conflicts;
+    }
 }
