@@ -55,6 +55,7 @@ public sealed class CorePipelineTests
         var result = service.Process(input);
 
         Assert.Equal(VerificationStatus.Pass, result.Verification.Status);
+        Assert.All(result.Review.Items, item => Assert.True(item.IsTransformable));
         Assert.DoesNotContain("robin@example.org", result.Transformation.SanitizedText, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("DE89 3704 0044 0532 0130 00", result.Transformation.SanitizedText, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("[EMAIL_1]", result.Transformation.SanitizedText);

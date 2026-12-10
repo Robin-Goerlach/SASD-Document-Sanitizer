@@ -1,17 +1,19 @@
 using Sasd.DocumentSanitizer.Core.Detection;
+using Sasd.DocumentSanitizer.Core.Review;
 
 namespace Sasd.DocumentSanitizer.Core.Pseudonymization;
 
 public sealed class PseudonymMap
 {
-    private readonly Dictionary<(SensitiveDataCategory Category, string CanonicalValue), string> _tokens = new();
+    private readonly Dictionary<(SensitiveDataCategory Category, string Identity), string> _tokens = new();
     private readonly Dictionary<SensitiveDataCategory, int> _counters = new();
 
-    public string GetOrCreate(DetectionFinding finding)
+    public string GetOrCreate(DetectionFinding finding, EntityId? entityId = null)
     {
         ArgumentNullException.ThrowIfNull(finding);
 
-        var key = (finding.Category, finding.CanonicalValue);
+        var identity = entityId?.ToString() ?? finding.CanonicalValue;
+        var key = (finding.Category, identity);
 
         if (_tokens.TryGetValue(key, out var existing))
         {
@@ -44,5 +46,5 @@ public sealed class PseudonymMap
         return token;
     }
 
-    public IReadOnlyDictionary<(SensitiveDataCategory Category, string CanonicalValue), string> Entries => _tokens;
+    public IReadOnlyDictionary<(SensitiveDataCategory Category, string Identity), string> Entries => _tokens;
 }
