@@ -15,5 +15,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Sasd.DocumentSanitizer.Core\Sasd.DocumentSanitizer.Core.csproj" />
+    <ProjectReference Include="..\..\src\Sasd.DocumentSanitizer.Documents.Docx\Sasd.DocumentSanitizer.Documents.Docx.csproj" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Sasd.DocumentSanitizer.Documents.Docx</AssemblyName>
+    <RootNamespace>Sasd.DocumentSanitizer.Documents.Docx</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Sasd.DocumentSanitizer.Core\Sasd.DocumentSanitizer.Core.csproj" />
+  </ItemGroup>
+</Project>

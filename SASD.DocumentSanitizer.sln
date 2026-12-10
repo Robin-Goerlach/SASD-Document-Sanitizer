@@ -4,6 +4,8 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Sasd.DocumentSanitizer.Core", "src\Sasd.DocumentSanitizer.Core\Sasd.DocumentSanitizer.Core.csproj", "{09DD8F48-6530-4C0B-8469-99987196760D}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Sasd.DocumentSanitizer.Documents.Docx", "src\Sasd.DocumentSanitizer.Documents.Docx\Sasd.DocumentSanitizer.Documents.Docx.csproj", "{E8F86456-724E-4E72-8178-6888A39896C7}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Sasd.DocumentSanitizer.Cli", "src\Sasd.DocumentSanitizer.Cli\Sasd.DocumentSanitizer.Cli.csproj", "{87C1F19D-DB76-458E-BC1D-21880C6C60CF}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Sasd.DocumentSanitizer.Core.Tests", "tests\Sasd.DocumentSanitizer.Core.Tests\Sasd.DocumentSanitizer.Core.Tests.csproj", "{35444BE8-B7EE-4BC4-B90D-331DDDF07847}"
@@ -18,6 +20,10 @@ Global
 		{09DD8F48-6530-4C0B-8469-99987196760D}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{09DD8F48-6530-4C0B-8469-99987196760D}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{09DD8F48-6530-4C0B-8469-99987196760D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E8F86456-724E-4E72-8178-6888A39896C7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E8F86456-724E-4E72-8178-6888A39896C7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E8F86456-724E-4E72-8178-6888A39896C7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E8F86456-724E-4E72-8178-6888A39896C7}.Release|Any CPU.Build.0 = Release|Any CPU
 		{87C1F19D-DB76-458E-BC1D-21880C6C60CF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{87C1F19D-DB76-458E-BC1D-21880C6C60CF}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{87C1F19D-DB76-458E-BC1D-21880C6C60CF}.Release|Any CPU.ActiveCfg = Release|Any CPU
