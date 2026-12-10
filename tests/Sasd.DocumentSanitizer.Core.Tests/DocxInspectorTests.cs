@@ -72,7 +72,7 @@ public sealed class DocxInspectorTests
     public void Inspect_MalformedXmlFailsClosed()
     {
         using var package = CreatePackage(
-            ("word/document.xml", "<w:document xmlns:w="urn:test"><w:body>"));
+            ("word/document.xml", """<w:document xmlns:w="urn:test"><w:body>"""));
 
         var result = new DocxInspector().Inspect(package);
 
