@@ -7,5 +7,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Sasd.DocumentSanitizer.Core\Sasd.DocumentSanitizer.Core.csproj" />
+    <ProjectReference Include="..\Sasd.DocumentSanitizer.Documents.Docx\Sasd.DocumentSanitizer.Documents.Docx.csproj" />
   </ItemGroup>
 </Project>

@@ -4,9 +4,9 @@ Local-first privacy gateway for documents. The goal is to detect and pseudonymiz
 
 ## Status
 
-**Early development / bootstrap (0.1.0-dev).**
+**Early development / 0.2.0-dev.**
 
-The repository now contains the first dependency-light .NET 8 core and CLI proof of concept.
+The repository contains a dependency-light .NET 8 core, review model, CLI and the first fail-closed DOCX package inspector.
 
 Current automatic high-confidence detection:
 
@@ -15,21 +15,35 @@ Current automatic high-confidence detection:
 - IPv4/IPv6 addresses;
 - HTTP/HTTPS URLs.
 
-The current bootstrap processes UTF-8 `.txt` and `.md` files. It does **not** yet claim complete document anonymization. Person-name/entity resolution, DOCX/PDF hidden-content inspection, OCR and the interactive review UI are planned milestones.
+The review domain now separates detection from decisions and supports immutable decisions plus entity **merge/split**. This is the basis for later person-name resolution.
+
+DOCX/DOCM inspection currently inventories OOXML package content and detects risky features including:
+
+- metadata;
+- comments;
+- tracked changes;
+- hidden-text formatting;
+- Custom XML;
+- external relationships;
+- embedded objects;
+- macros;
+- digital signatures.
+
+The DOCX command is deliberately inspection-only at this stage. It does not yet rewrite Word files or claim that they are safe.
 
 ## Safety model
 
-The project follows three core rules:
-
 1. **Local first** – core processing must not depend on cloud services.
-2. **Fail closed** – errors or failed verification must not produce a green/safe result.
-3. **Verify after transform** – the produced output is checked for residual original values instead of trusting transformation success.
+2. **Fail closed** – errors or incomplete parsing must not produce a green/safe result.
+3. **Verify after transform** – produced output is checked for residual original values instead of trusting transformation success.
+4. **Review before ambiguity** – uncertain entities such as person names are not silently auto-replaced.
 
 ## Projects
 
-- `Sasd.DocumentSanitizer.Core` – detection, pseudonymization, transformation and verification.
-- `Sasd.DocumentSanitizer.Cli` – first executable integration surface.
-- `Sasd.DocumentSanitizer.Core.Tests` – unit tests for the security-critical core.
+- `Sasd.DocumentSanitizer.Core` – detection, review, entity identity, pseudonymization, transformation and verification.
+- `Sasd.DocumentSanitizer.Documents.Docx` – OOXML package inventory and DOCX risk inspection.
+- `Sasd.DocumentSanitizer.Cli` – executable integration surface.
+- `Sasd.DocumentSanitizer.Core.Tests` – tests for the security-critical core and document inspection.
 
 ## Build
 
@@ -41,13 +55,21 @@ dotnet build SASD.DocumentSanitizer.sln --configuration Release
 dotnet test SASD.DocumentSanitizer.sln --configuration Release
 ```
 
-## Bootstrap CLI
+## Text bootstrap
 
 ```bash
-dotnet run --project src/Sasd.DocumentSanitizer.Cli -- contract.txt
+dotnet run --project src/Sasd.DocumentSanitizer.Cli -- sanitize-text contract.txt
 ```
 
 This creates a sanitized working copy and a PII-free summary audit report. If verification fails, the sanitized output is not released.
+
+## DOCX inspection
+
+```bash
+dotnet run --project src/Sasd.DocumentSanitizer.Cli -- inspect-docx contract.docx
+```
+
+The report intentionally contains counts and package locations, not the detected sensitive values themselves. An incomplete parse returns a failure status and must not be interpreted as a safe document.
 
 ## Documentation
 
