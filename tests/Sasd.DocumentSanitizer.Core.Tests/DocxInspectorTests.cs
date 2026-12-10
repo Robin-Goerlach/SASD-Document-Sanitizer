@@ -63,7 +63,8 @@ public sealed class DocxInspectorTests
             result.ExternalTargets);
 
         var core = Assert.Single(
-            result.Parts.Where(part => part.Kind == DocxPartKind.CoreProperties));
+            result.Parts,
+            part => part.Kind == DocxPartKind.CoreProperties);
 
         Assert.Contains("Peter Müller", core.SearchableText);
     }
