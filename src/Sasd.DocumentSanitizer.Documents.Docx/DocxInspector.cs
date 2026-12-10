@@ -176,8 +176,7 @@ public sealed class DocxInspector
                 .Where(value => !string.IsNullOrWhiteSpace(value));
 
             var searchableText = string.Join(
-                "
-",
+                "\n",
                 textValues.Concat(attributeValues));
 
             return new ParsedXmlPart(
@@ -303,7 +302,7 @@ public sealed class DocxInspector
          path.EndsWith(".rels", StringComparison.OrdinalIgnoreCase));
 
     private static string NormalizePath(string path) =>
-        path.Replace('\', '/').TrimStart('/');
+        path.Replace('\\', '/').TrimStart('/');
 
     private sealed record ParsedXmlPart(
         string? SearchableText,
