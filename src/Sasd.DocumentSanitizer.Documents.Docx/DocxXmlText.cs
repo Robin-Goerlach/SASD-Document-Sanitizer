@@ -4,6 +4,14 @@ namespace Sasd.DocumentSanitizer.Documents.Docx;
 
 internal static class DocxXmlText
 {
+    private static readonly HashSet<string> WordTextElements =
+        new(StringComparer.Ordinal)
+        {
+            "t",
+            "delText",
+            "instrText"
+        };
+
     public static string BuildSearchableText(XDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -18,6 +26,7 @@ internal static class DocxXmlText
             var nodes = paragraph
                 .DescendantNodes()
                 .OfType<XText>()
+                .Where(IsWordTextNode)
                 .ToArray();
 
             if (nodes.Length == 0)
@@ -53,9 +62,14 @@ internal static class DocxXmlText
             document
                 .Descendants()
                 .Attributes()
+                .Where(attribute => !attribute.IsNamespaceDeclaration)
                 .Select(attribute => attribute.Value)
                 .Where(value => !string.IsNullOrWhiteSpace(value)));
 
         return string.Join("\n", lines);
     }
+
+    private static bool IsWordTextNode(XText node) =>
+        node.Parent is not null &&
+        WordTextElements.Contains(node.Parent.Name.LocalName);
 }
