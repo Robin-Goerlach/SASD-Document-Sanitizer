@@ -72,6 +72,31 @@ public sealed class DocxAnalysisServiceTests
     }
 
     [Fact]
+    public void Analyze_DoesNotTreatOoxmlRelationshipTypeUriAsSensitiveUrl()
+    {
+        using var package = CreatePackage(
+            ("word/_rels/document.xml.rels",
+                """
+                <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+                  <Relationship
+                    Id="rId1"
+                    Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles"
+                    Target="styles.xml" />
+                </Relationships>
+                """));
+
+        var service = new DocxAnalysisService(
+            DetectionPipeline.CreateHighConfidenceDefault());
+
+        var result = service.Analyze(package);
+
+        Assert.True(result.Inspection.IsComplete);
+        Assert.DoesNotContain(
+            result.Findings,
+            finding => finding.Finding.Category == SensitiveDataCategory.Url);
+    }
+
+    [Fact]
     public void Analyze_DoesNotPretendToAnalyzeIncompletePackage()
     {
         using var package = CreatePackage(
