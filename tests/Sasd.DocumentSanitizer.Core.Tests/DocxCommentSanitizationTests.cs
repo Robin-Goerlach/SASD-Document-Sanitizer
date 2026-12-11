@@ -69,9 +69,9 @@ public sealed class DocxCommentSanitizationTests
 
         Assert.Equal(VerificationStatus.Pass, result.Status);
         Assert.NotEmpty(result.StructuralActions);
-        Assert.DoesNotContain(
-            result.OutputAnalysis!.Inspection.Features,
-            DocxFeatureFlags.Comments);
+        Assert.False(
+            result.OutputAnalysis!.Inspection.Features.HasFlag(
+                DocxFeatureFlags.Comments));
 
         var entries = ListEntries(output);
 
