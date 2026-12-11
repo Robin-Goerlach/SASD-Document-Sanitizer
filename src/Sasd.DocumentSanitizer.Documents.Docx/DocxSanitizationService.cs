@@ -25,17 +25,20 @@ public sealed class DocxSanitizationService
     private readonly IReviewPolicy _reviewPolicy;
     private readonly DocxAnalysisService _analysis;
     private readonly TextSanitizer _textSanitizer;
+    private readonly LeakVerifier _leakVerifier;
 
     public DocxSanitizationService(
         DetectionPipeline pipeline,
         IReviewPolicy? reviewPolicy = null,
         DocxInspector? inspector = null,
-        TextSanitizer? textSanitizer = null)
+        TextSanitizer? textSanitizer = null,
+        LeakVerifier? leakVerifier = null)
     {
         _pipeline = pipeline ?? throw new ArgumentNullException(nameof(pipeline));
         _reviewPolicy = reviewPolicy ?? new HighConfidenceAutomaticPolicy();
         _analysis = new DocxAnalysisService(_pipeline, inspector);
         _textSanitizer = textSanitizer ?? new TextSanitizer();
+        _leakVerifier = leakVerifier ?? new LeakVerifier();
     }
 
     public DocxSanitizationResult Sanitize(Stream input, Stream output)
@@ -43,9 +46,11 @@ public sealed class DocxSanitizationService
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(output);
 
-        if (!input.CanRead)
+        if (!input.CanRead || !input.CanSeek)
         {
-            throw new ArgumentException("Input stream must be readable.", nameof(input));
+            throw new ArgumentException(
+                "Input stream must be readable and seekable.",
+                nameof(input));
         }
 
         if (!output.CanRead || !output.CanWrite || !output.CanSeek)
@@ -64,6 +69,7 @@ public sealed class DocxSanitizationService
                 VerificationStatus.Fail,
                 false,
                 inputAnalysis,
+                null,
                 null,
                 Array.Empty<DocxReplacementRecord>(),
                 new[] { "Input DOCX could not be inspected completely." });
@@ -99,6 +105,7 @@ public sealed class DocxSanitizationService
                 false,
                 inputAnalysis,
                 null,
+                null,
                 replacements,
                 transformationErrors);
         }
@@ -120,14 +127,32 @@ public sealed class DocxSanitizationService
                 $"Produced DOCX still contains {outputAnalysis.Findings.Count} high-confidence sensitive finding(s).");
         }
 
+        var outputSearchableText = string.Join(
+            "\n",
+            outputAnalysis.Inspection.Parts
+                .Select(part => part.SearchableText)
+                .Where(text => !string.IsNullOrWhiteSpace(text)));
+
+        var exactLeakVerification = _leakVerifier.Verify(
+            outputSearchableText,
+            replacements.Select(item => item.Replacement).ToArray());
+
+        if (exactLeakVerification.Status == VerificationStatus.Fail)
+        {
+            reasons.Add(
+                $"Produced DOCX still contains {exactLeakVerification.Leaks.Count} replaced original value(s).");
+        }
+
         if (!outputAnalysis.Inspection.IsComplete ||
-            outputAnalysis.Findings.Count > 0)
+            outputAnalysis.Findings.Count > 0 ||
+            exactLeakVerification.Status == VerificationStatus.Fail)
         {
             return new DocxSanitizationResult(
                 VerificationStatus.Fail,
                 true,
                 inputAnalysis,
                 outputAnalysis,
+                exactLeakVerification,
                 replacements,
                 reasons);
         }
@@ -145,6 +170,7 @@ public sealed class DocxSanitizationService
                 true,
                 inputAnalysis,
                 outputAnalysis,
+                exactLeakVerification,
                 replacements,
                 reasons);
         }
@@ -154,6 +180,7 @@ public sealed class DocxSanitizationService
             true,
             inputAnalysis,
             outputAnalysis,
+            exactLeakVerification,
             replacements,
             Array.Empty<string>());
     }
