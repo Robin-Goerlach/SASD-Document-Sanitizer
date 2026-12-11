@@ -4,6 +4,7 @@ public enum DocxStructuralActionKind
 {
     RemovePart,
     RemoveElement,
+    UnwrapElement,
     RemoveRelationship,
     RemoveContentTypeOverride
 }

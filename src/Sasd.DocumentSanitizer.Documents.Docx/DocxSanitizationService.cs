@@ -19,6 +19,20 @@ public sealed class DocxSanitizationService
             "commentReference"
         };
 
+    private static readonly HashSet<string> AcceptedInsertionElements =
+        new(StringComparer.Ordinal)
+        {
+            "ins",
+            "moveTo"
+        };
+
+    private static readonly HashSet<string> RemovedRevisionElements =
+        new(StringComparer.Ordinal)
+        {
+            "del",
+            "moveFrom"
+        };
+
     private const DocxFeatureFlags ResidualRiskFeatures =
         DocxFeatureFlags.Comments |
         DocxFeatureFlags.TrackedChanges |
@@ -364,11 +378,28 @@ public sealed class DocxSanitizationService
         string partPath,
         ICollection<DocxStructuralAction> structuralActions)
     {
-        if (!_options.RemoveComments)
+        if (_options.RemoveComments)
         {
-            return;
+            RemoveComments(
+                document,
+                partPath,
+                structuralActions);
         }
 
+        if (_options.AcceptSimpleTrackedChanges)
+        {
+            AcceptSimpleTrackedChanges(
+                document,
+                partPath,
+                structuralActions);
+        }
+    }
+
+    private static void RemoveComments(
+        XDocument document,
+        string partPath,
+        ICollection<DocxStructuralAction> structuralActions)
+    {
         var markers = document
             .Descendants()
             .Where(element =>
@@ -438,6 +469,63 @@ public sealed class DocxSanitizationService
                         overrides.Length,
                         "Removed comment-related content-type override(s)."));
             }
+        }
+    }
+
+    private static void AcceptSimpleTrackedChanges(
+        XDocument document,
+        string partPath,
+        ICollection<DocxStructuralAction> structuralActions)
+    {
+        var removed = document
+            .Descendants()
+            .Where(element =>
+                RemovedRevisionElements.Contains(element.Name.LocalName))
+            .ToArray();
+
+        if (removed.Length > 0)
+        {
+            foreach (var revision in removed)
+            {
+                revision.Remove();
+            }
+
+            structuralActions.Add(
+                new DocxStructuralAction(
+                    DocxStructuralActionKind.RemoveElement,
+                    partPath,
+                    removed.Length,
+                    "Accepted simple deleted/moved-from revision element(s)."));
+        }
+
+        var accepted = document
+            .Descendants()
+            .Where(element =>
+                AcceptedInsertionElements.Contains(element.Name.LocalName))
+            .ToArray();
+
+        var unwrapped = 0;
+
+        foreach (var revision in accepted)
+        {
+            if (revision.Parent is null)
+            {
+                continue;
+            }
+
+            var nodes = revision.Nodes().ToArray();
+            revision.ReplaceWith(nodes);
+            unwrapped++;
+        }
+
+        if (unwrapped > 0)
+        {
+            structuralActions.Add(
+                new DocxStructuralAction(
+                    DocxStructuralActionKind.UnwrapElement,
+                    partPath,
+                    unwrapped,
+                    "Accepted simple inserted/moved-to revision element(s)."));
         }
     }
 
