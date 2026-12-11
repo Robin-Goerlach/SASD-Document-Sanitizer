@@ -1,6 +1,6 @@
-# SASD Document Sanitizer – Bootstrap Architecture
+# SASD Document Sanitizer – Architecture
 
-**Status:** Phase 0/1 working architecture  
+**Status:** Phase 1 / early DOCX pipeline  
 **Target runtime:** .NET 8  
 **Principle:** local-first, fail-closed, verify-after-transform
 
@@ -8,20 +8,18 @@
 
 The application deliberately separates five responsibilities:
 
-1. **Extraction** – obtain content from an input format.
+1. **Extraction / inspection** – obtain content and structural risk information from an input format.
 2. **Detection** – identify candidate sensitive entities.
-3. **Review/Policy** – decide what should happen to each entity.
+3. **Review / policy** – decide what should happen to each candidate.
 4. **Transformation** – create a new working copy.
-5. **Verification** – inspect the produced output independently.
+5. **Verification** – inspect the produced artifact independently.
 
-The verifier must not simply consume a boolean such as `TransformationSucceeded`. It must inspect the actual produced representation.
+The verifier must never treat a successful transformation call as proof that an output is safe.
 
-## 2. Current bootstrap
-
-The first committed implementation works on UTF-8 text and Markdown only.
+## 2. Core pipeline
 
 ```text
-Text input
+Input content
    ↓
 DetectionPipeline
    ├── EmailDetector
@@ -29,60 +27,187 @@ DetectionPipeline
    ├── IpAddressDetector
    └── UrlDetector
    ↓
+ReviewSession
+   ├── UNREVIEWED / ACCEPTED / REJECTED / CHANGED
+   ├── KEEP / PSEUDONYMIZE / REMOVE / REDACT
+   ├── overlap conflicts
+   └── entity merge / split
+   ↓
 PseudonymMap
    ↓
-TextSanitizer
+Transformation
    ↓
-LeakVerifier
-   ↓
-PASS / FAIL
+Verification
 ```
 
-A conservative `PhoneNumberDetector` exists but is intentionally **not** included in the automatic default pipeline. Phone numbers are less deterministic and should become default only when the review workflow is available.
+A conservative `PhoneNumberDetector` exists but is intentionally not enabled in the automatic high-confidence pipeline until an interactive review workflow is available.
 
-## 3. Why no automatic person-name replacement yet?
+## 3. Overlap handling
 
-Person names require more than pattern matching:
+Detection does not silently discard overlaps.
 
-- ambiguous words and surnames;
-- titles and grammatical variants;
-- multiple people with the same surname;
-- references such as “Herr Müller” or “der Vermieter”;
-- entity merging and splitting;
-- confidence and human review.
+For example:
 
-Automatically replacing names before the review model exists would create a false sense of safety.
+```text
+https://192.168.20.254/private
+        └──────────┘ IP candidate
+└──────────────────────────────┘ URL candidate
+```
 
-## 4. Verification in V0.1
+Both candidates reach the review layer. The current automatic high-confidence policy prefers the larger containing span and rejects the nested candidate. Later UI-based review can expose the conflict explicitly.
 
-The bootstrap verifier checks whether values that were transformed still occur in the produced text. IBANs are additionally checked in compact form so that whitespace formatting cannot hide a leak.
+## 4. DOCX inspection model
 
-This is only the first verification layer.
+DOCX/DOCM files are treated as ZIP/OOXML packages, not as plain text files.
 
-The planned document-level verifier will later:
+The inspector inventories package parts such as:
 
-- reopen the exported file from bytes/on-disk form;
-- enumerate DOCX/PDF container components;
-- inspect metadata, headers, footers, comments and revisions;
-- scan embedded text representations;
-- report PASS/WARN/FAIL;
-- refuse a green status when parsing is incomplete.
+- `word/document.xml`;
+- headers and footers;
+- comments;
+- footnotes and endnotes;
+- core, extended and custom properties;
+- Custom XML;
+- relationship files;
+- embedded objects;
+- media;
+- VBA projects;
+- digital signatures.
 
-## 5. Planned project boundaries
+The inspector also detects structural risk features:
+
+- comments;
+- tracked changes;
+- hidden-text formatting;
+- external relationships;
+- Custom XML;
+- embedded objects;
+- macros;
+- digital signatures.
+
+Inspection is bounded by entry-count, XML-size and total-uncompressed-size limits. Exceeding a limit is an incomplete inspection and therefore cannot produce a green result.
+
+## 5. Logical Word text reconstruction
+
+Word often splits one visible value across several runs:
+
+```xml
+<w:r><w:t>peter@</w:t></w:r>
+<w:r><w:t>example.org</w:t></w:r>
+```
+
+Detection must still see:
+
+```text
+peter@example.org
+```
+
+The inspector therefore reconstructs paragraph text from actual Word text carriers such as `w:t`, `w:delText` and `w:instrText`, while ignoring formatting whitespace introduced by XML indentation.
+
+## 6. DOCX transformation model
+
+The first DOCX writer is intentionally asymmetric:
+
+- it rewrites only sensitive findings that are completely contained in one XML text node;
+- it does not guess how to rewrite a finding spanning multiple runs;
+- it uses one shared `PseudonymMap` across transformed package parts;
+- non-transformable package parts are copied;
+- the source package is never overwritten.
+
+This asymmetry is a security feature rather than a limitation hidden from the user.
+
+A split-run sensitive value that could not be rewritten must remain detectable by the post-export analyzer and therefore prevent `PASS`.
+
+## 7. Post-export verification
+
+The produced DOCX is closed, re-opened and inspected as a new artifact.
+
+Two verification paths run:
+
+### 7.1 Detector-based residual scan
+
+The full DOCX analyzer runs again over the exported package.
+
+Any remaining high-confidence sensitive finding causes `FAIL`.
+
+### 7.2 Exact-original leak scan
+
+The verifier also searches the exported artifact for the exact values that were actually replaced.
+
+This provides a second check that does not depend solely on running the same detector rules twice.
+
+IBAN verification additionally checks compact normalized form so whitespace changes cannot hide a residual value.
+
+## 8. PASS / WARN / FAIL
+
+### PASS
+
+The output package:
+
+- can be re-opened and inspected completely;
+- contains no remaining high-confidence detector findings;
+- contains none of the replaced original values;
+- contains none of the currently unsupported high-risk DOCX features.
+
+### WARN
+
+No sensitive finding or replaced original value remains, but the document still contains review-required features such as:
+
+- comments;
+- tracked changes;
+- hidden-text formatting;
+- Custom XML;
+- external relationships;
+- embedded objects;
+- macros;
+- digital signatures.
+
+The development CLI treats WARN as fail-closed and does not release the temporary DOCX.
+
+### FAIL
+
+Examples:
+
+- input or output inspection is incomplete;
+- a split-run e-mail remains after transformation;
+- any high-confidence sensitive finding remains;
+- any replaced original value is found again;
+- package transformation fails.
+
+## 9. CLI release boundary
+
+`sanitize-docx` writes to a unique temporary file first.
+
+Only a `PASS` result is moved to the requested final path.
+
+`WARN` and `FAIL` outputs are discarded; the PII-minimized audit report remains.
+
+This guarantees that a partially processed file cannot accidentally acquire the approved `.sanitized.docx` filename.
+
+## 10. Current project boundaries
 
 ```text
 Sasd.DocumentSanitizer.Core
     domain records
-    detectors
+    deterministic detectors
+    review state and policy
+    entity identity
     pseudonymization
-    transformation contracts
-    verification contracts
+    text transformation
+    exact-value leak verification
 
-Sasd.DocumentSanitizer.Documents.Docx     (planned)
-    extraction
-    transformation
-    package inventory
-    metadata sanitization
+Sasd.DocumentSanitizer.Documents.Docx
+    OOXML package inspection
+    logical text reconstruction
+    risk feature inventory
+    per-node transformation
+    exported-artifact analysis
+    PASS / WARN / FAIL decision
+
+Sasd.DocumentSanitizer.Cli
+    sanitize-text
+    inspect-docx
+    sanitize-docx
 
 Sasd.DocumentSanitizer.Documents.Pdf      (planned)
     extraction
@@ -92,31 +217,29 @@ Sasd.DocumentSanitizer.Documents.Pdf      (planned)
 Sasd.DocumentSanitizer.App                (planned)
     review UI
     profiles
-    entity merge/split
+    entity merge/split interaction
     user decisions
-
-Sasd.DocumentSanitizer.Cli
-    automation and early integration testing
 ```
 
-## 6. Security invariants
+## 11. Security invariants
 
 - Never overwrite the source.
 - Never mark an output safe after an exception or partial parse.
-- Do not persist plaintext sensitive values in ordinary logs.
+- Do not persist plaintext sensitive values in ordinary logs or audit reports.
 - Keep reversible mappings separate from sanitized output.
-- Prefer deterministic validation (e.g. IBAN checksum) where possible.
-- Any external/AI integration must be optional and outside the core trust boundary.
-- A later `VERIFIED` status must mean the **exported artifact** was checked, not merely the in-memory transformation.
+- Prefer deterministic validation where possible.
+- Any external/AI integration must remain optional and outside the core trust boundary.
+- A `PASS` must describe the **actual exported artifact**, not an in-memory intent.
+- Unsupported document structures must produce WARN/FAIL rather than optimistic success.
 
-## 7. Next implementation milestone
+## 12. Next milestones
 
-The next milestone should add the review domain model before DOCX rewriting:
-
-1. finding state: unreviewed / accepted / rejected / changed;
-2. action: keep / pseudonymize / remove / redact;
-3. merge/split entity identity;
-4. immutable review decisions;
-5. tests for conflicting and overlapping findings.
-
-After that, DOCX support can reuse the same reviewed entity model rather than embedding policy decisions in the file-format adapter.
+1. dedicated sanitizer for comments and comment metadata;
+2. tracked-change normalization with explicit semantics;
+3. metadata policy and author/last-editor sanitization;
+4. Custom XML and external-relationship policy;
+5. stronger attribute-level detection/transformation;
+6. interactive review UI;
+7. local person/address NER and entity resolution;
+8. encrypted reversible mapping vault;
+9. PDF pipeline and OCR.
