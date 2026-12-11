@@ -76,8 +76,8 @@ The inspector inventories package parts such as:
 
 The inspector also detects structural risk features:
 
-- comments;
-- tracked changes;
+- residual comment structures not handled by the active policy;
+- unsupported or residual tracked-change structures;
 - hidden-text formatting;
 - external relationships;
 - Custom XML;
@@ -117,6 +117,17 @@ The first DOCX writer is intentionally asymmetric:
 This asymmetry is a security feature rather than a limitation hidden from the user.
 
 A split-run sensitive value that could not be rewritten must remain detectable by the post-export analyzer and therefore prevent `PASS`.
+
+The DOCX layer also performs explicit structural transformations:
+
+- removes comment-related package parts;
+- removes Word comment range/reference markers;
+- removes comment relationships and content-type overrides;
+- accepts simple inserted/moved-to revisions by unwrapping them;
+- removes simple deleted/moved-from revisions;
+- records structural actions separately from text replacements.
+
+Complex revision forms remain detectable as `TrackedChanges` and therefore cannot silently become `PASS`.
 
 ## 7. Post-export verification
 
@@ -234,12 +245,11 @@ Sasd.DocumentSanitizer.App                (planned)
 
 ## 12. Next milestones
 
-1. dedicated sanitizer for comments and comment metadata;
-2. tracked-change normalization with explicit semantics;
-3. metadata policy and author/last-editor sanitization;
-4. Custom XML and external-relationship policy;
-5. stronger attribute-level detection/transformation;
-6. interactive review UI;
-7. local person/address NER and entity resolution;
-8. encrypted reversible mapping vault;
-9. PDF pipeline and OCR.
+1. metadata policy and author/last-editor sanitization;
+2. advanced tracked-change forms and hidden-text policy;
+3. Custom XML and external-relationship policy;
+4. stronger attribute-level detection/transformation;
+5. interactive review UI;
+6. local person/address NER and entity resolution;
+7. encrypted reversible mapping vault;
+8. PDF pipeline and OCR.
