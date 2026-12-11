@@ -6,7 +6,7 @@ Local-first privacy gateway for documents. The goal is to detect and pseudonymiz
 
 **Early development / 0.3.0-dev.**
 
-The repository contains a dependency-light .NET 8 core, immutable review model, CLI, fail-closed DOCX package inspection and the first verified DOCX sanitization pipeline.
+The repository contains a dependency-light .NET 8 core, immutable review model, CLI, fail-closed DOCX package inspection and a verified DOCX sanitization pipeline with comment removal and conservative tracked-change normalization.
 
 Current automatic high-confidence detection:
 
@@ -87,7 +87,9 @@ Current DOCX transformation is deliberately conservative:
 - paragraph text is reconstructed across Word runs during verification;
 - residual high-confidence findings cause `FAIL`;
 - any replaced original value found again causes `FAIL`;
-- comments, tracked changes, hidden-text formatting, Custom XML, external relationships, embedded objects, macros or signatures currently cause `WARN`;
+- comment package parts, comment markers, comment relationships and comment content-type entries are removed by default;
+- simple `w:ins` / `w:moveTo` revisions are accepted and simple `w:del` / `w:moveFrom` revisions removed;
+- unsupported revision forms, hidden-text formatting, Custom XML, external relationships, embedded objects, macros or signatures still cause `WARN`;
 - the CLI runs fail-closed and discards both `WARN` and `FAIL` temporary outputs.
 
 This means the writer does **not** silently claim support for document features that have not yet received dedicated sanitizers.
@@ -98,7 +100,7 @@ The current development version does not yet provide:
 
 - person-name or address NER;
 - interactive review UI;
-- dedicated removal/normalization of tracked changes, comments and other risky DOCX features;
+- advanced tracked-change forms, hidden text, Custom XML, external relationships, embedded objects, macros and signatures;
 - OCR;
 - PDF transformation;
 - encrypted reversible mapping vault.
