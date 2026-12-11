@@ -43,6 +43,35 @@ public sealed class DocxAnalysisServiceTests
     }
 
     [Fact]
+    public void Analyze_ReconstructsSensitiveValueAcrossWordRuns()
+    {
+        using var package = CreatePackage(
+            ("word/document.xml",
+                """
+                <w:document xmlns:w="urn:test-word">
+                  <w:body>
+                    <w:p>
+                      <w:r><w:t>Contact peter@</w:t></w:r>
+                      <w:r><w:t>example.org</w:t></w:r>
+                    </w:p>
+                  </w:body>
+                </w:document>
+                """));
+
+        var service = new DocxAnalysisService(
+            DetectionPipeline.CreateHighConfidenceDefault());
+
+        var result = service.Analyze(package);
+
+        var email = Assert.Single(
+            result.Findings,
+            finding => finding.Finding.Category == SensitiveDataCategory.Email);
+
+        Assert.Equal("peter@example.org", email.Finding.CanonicalValue);
+        Assert.Equal(DocxPartKind.MainDocument, email.PartKind);
+    }
+
+    [Fact]
     public void Analyze_DoesNotPretendToAnalyzeIncompletePackage()
     {
         using var package = CreatePackage(
