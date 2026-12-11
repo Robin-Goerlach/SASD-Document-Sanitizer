@@ -16,4 +16,5 @@ public sealed record DocxSanitizationResult(
     DocxAnalysisResult? OutputAnalysis,
     VerificationResult? ExactLeakVerification,
     IReadOnlyList<DocxReplacementRecord> Replacements,
+    IReadOnlyList<DocxStructuralAction> StructuralActions,
     IReadOnlyList<string> Reasons);
