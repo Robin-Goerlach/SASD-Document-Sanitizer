@@ -56,7 +56,6 @@ internal static class DocxXmlText
                 .Select(attribute => attribute.Value)
                 .Where(value => !string.IsNullOrWhiteSpace(value)));
 
-        return string.Join("
-", lines);
+        return string.Join("\n", lines);
     }
 }
