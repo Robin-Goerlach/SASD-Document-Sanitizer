@@ -3,7 +3,7 @@ namespace Sasd.DocumentSanitizer.Documents.Docx;
 internal static class DocxPackagePartClassifier
 {
     public static string NormalizePath(string path) =>
-        path.Replace('\', '/').TrimStart('/');
+        path.Replace('\\', '/').TrimStart('/');
 
     public static DocxPartKind Classify(string path)
     {
