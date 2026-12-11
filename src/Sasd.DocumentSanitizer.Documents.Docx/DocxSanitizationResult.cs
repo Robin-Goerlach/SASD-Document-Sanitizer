@@ -1,0 +1,18 @@
+using Sasd.DocumentSanitizer.Core.Transformation;
+using Sasd.DocumentSanitizer.Core.Verification;
+
+namespace Sasd.DocumentSanitizer.Documents.Docx;
+
+public sealed record DocxReplacementRecord(
+    string PartPath,
+    DocxPartKind PartKind,
+    int TextNodeIndex,
+    ReplacementRecord Replacement);
+
+public sealed record DocxSanitizationResult(
+    VerificationStatus Status,
+    bool TransformationComplete,
+    DocxAnalysisResult InputAnalysis,
+    DocxAnalysisResult? OutputAnalysis,
+    IReadOnlyList<DocxReplacementRecord> Replacements,
+    IReadOnlyList<string> Reasons);
