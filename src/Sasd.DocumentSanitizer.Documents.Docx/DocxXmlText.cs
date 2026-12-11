@@ -12,6 +12,17 @@ internal static class DocxXmlText
             "instrText"
         };
 
+    private static readonly HashSet<string> StructuralAttributeNames =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            "Id",
+            "Type",
+            "TargetMode",
+            "ContentType",
+            "PartName",
+            "Extension"
+        };
+
     public static string BuildSearchableText(XDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -62,7 +73,7 @@ internal static class DocxXmlText
             document
                 .Descendants()
                 .Attributes()
-                .Where(attribute => !attribute.IsNamespaceDeclaration)
+                .Where(ShouldIndexAttribute)
                 .Select(attribute => attribute.Value)
                 .Where(value => !string.IsNullOrWhiteSpace(value)));
 
@@ -72,4 +83,19 @@ internal static class DocxXmlText
     private static bool IsWordTextNode(XText node) =>
         node.Parent is not null &&
         WordTextElements.Contains(node.Parent.Name.LocalName);
+
+    private static bool ShouldIndexAttribute(XAttribute attribute)
+    {
+        if (attribute.IsNamespaceDeclaration)
+        {
+            return false;
+        }
+
+        if (StructuralAttributeNames.Contains(attribute.Name.LocalName))
+        {
+            return false;
+        }
+
+        return true;
+    }
 }
