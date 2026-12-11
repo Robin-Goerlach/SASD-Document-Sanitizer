@@ -79,7 +79,7 @@ public sealed class DocxSanitizationServiceTests
     }
 
     [Fact]
-    public void Sanitize_CommentsCauseWarnUntilDedicatedSanitizerRemovesThem()
+    public void Sanitize_CommentsWarnWhenRemovalPolicyIsDisabled()
     {
         using var input = CreatePackage(
             ("word/document.xml",
@@ -97,7 +97,11 @@ public sealed class DocxSanitizationServiceTests
         using var output = new MemoryStream();
 
         var service = new DocxSanitizationService(
-            DetectionPipeline.CreateHighConfidenceDefault());
+            DetectionPipeline.CreateHighConfidenceDefault(),
+            options: new DocxSanitizationOptions
+            {
+                RemoveComments = false
+            });
 
         var result = service.Sanitize(input, output);
 

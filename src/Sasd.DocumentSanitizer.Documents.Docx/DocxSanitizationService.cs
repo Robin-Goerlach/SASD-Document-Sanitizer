@@ -11,6 +11,14 @@ namespace Sasd.DocumentSanitizer.Documents.Docx;
 
 public sealed class DocxSanitizationService
 {
+    private static readonly HashSet<string> CommentMarkerElements =
+        new(StringComparer.Ordinal)
+        {
+            "commentRangeStart",
+            "commentRangeEnd",
+            "commentReference"
+        };
+
     private const DocxFeatureFlags ResidualRiskFeatures =
         DocxFeatureFlags.Comments |
         DocxFeatureFlags.TrackedChanges |
@@ -26,19 +34,22 @@ public sealed class DocxSanitizationService
     private readonly DocxAnalysisService _analysis;
     private readonly TextSanitizer _textSanitizer;
     private readonly LeakVerifier _leakVerifier;
+    private readonly DocxSanitizationOptions _options;
 
     public DocxSanitizationService(
         DetectionPipeline pipeline,
         IReviewPolicy? reviewPolicy = null,
         DocxInspector? inspector = null,
         TextSanitizer? textSanitizer = null,
-        LeakVerifier? leakVerifier = null)
+        LeakVerifier? leakVerifier = null,
+        DocxSanitizationOptions? options = null)
     {
         _pipeline = pipeline ?? throw new ArgumentNullException(nameof(pipeline));
         _reviewPolicy = reviewPolicy ?? new HighConfidenceAutomaticPolicy();
         _analysis = new DocxAnalysisService(_pipeline, inspector);
         _textSanitizer = textSanitizer ?? new TextSanitizer();
         _leakVerifier = leakVerifier ?? new LeakVerifier();
+        _options = options ?? new DocxSanitizationOptions();
     }
 
     public DocxSanitizationResult Sanitize(Stream input, Stream output)
@@ -60,7 +71,7 @@ public sealed class DocxSanitizationService
                 nameof(output));
         }
 
-        ResetIfSeekable(input);
+        input.Position = 0;
         var inputAnalysis = _analysis.Analyze(input);
 
         if (!inputAnalysis.Inspection.IsComplete)
@@ -72,15 +83,17 @@ public sealed class DocxSanitizationService
                 null,
                 null,
                 Array.Empty<DocxReplacementRecord>(),
+                Array.Empty<DocxStructuralAction>(),
                 new[] { "Input DOCX could not be inspected completely." });
         }
 
-        ResetIfSeekable(input);
+        input.Position = 0;
         output.SetLength(0);
         output.Position = 0;
 
         var pseudonyms = new PseudonymMap();
         var replacements = new List<DocxReplacementRecord>();
+        var structuralActions = new List<DocxStructuralAction>();
         var transformationErrors = new List<string>();
 
         try
@@ -90,6 +103,7 @@ public sealed class DocxSanitizationService
                 output,
                 pseudonyms,
                 replacements,
+                structuralActions,
                 transformationErrors);
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or XmlException)
@@ -107,6 +121,7 @@ public sealed class DocxSanitizationService
                 null,
                 null,
                 replacements,
+                structuralActions,
                 transformationErrors);
         }
 
@@ -154,6 +169,7 @@ public sealed class DocxSanitizationService
                 outputAnalysis,
                 exactLeakVerification,
                 replacements,
+                structuralActions,
                 reasons);
         }
 
@@ -172,6 +188,7 @@ public sealed class DocxSanitizationService
                 outputAnalysis,
                 exactLeakVerification,
                 replacements,
+                structuralActions,
                 reasons);
         }
 
@@ -182,6 +199,7 @@ public sealed class DocxSanitizationService
             outputAnalysis,
             exactLeakVerification,
             replacements,
+            structuralActions,
             Array.Empty<string>());
     }
 
@@ -190,6 +208,7 @@ public sealed class DocxSanitizationService
         Stream output,
         PseudonymMap pseudonyms,
         ICollection<DocxReplacementRecord> replacements,
+        ICollection<DocxStructuralAction> structuralActions,
         ICollection<string> errors)
     {
         using var sourceArchive =
@@ -201,6 +220,18 @@ public sealed class DocxSanitizationService
         {
             var partPath =
                 DocxPackagePartClassifier.NormalizePath(sourceEntry.FullName);
+
+            if (_options.RemoveComments && IsCommentPackagePart(partPath))
+            {
+                structuralActions.Add(
+                    new DocxStructuralAction(
+                        DocxStructuralActionKind.RemovePart,
+                        partPath,
+                        1,
+                        "Removed comment-related package part."));
+                continue;
+            }
+
             var kind = DocxPackagePartClassifier.Classify(partPath);
 
             var targetEntry = targetArchive.CreateEntry(
@@ -223,7 +254,8 @@ public sealed class DocxSanitizationService
                 partPath,
                 kind,
                 pseudonyms,
-                replacements);
+                replacements,
+                structuralActions);
 
             if (!transformed)
             {
@@ -239,7 +271,8 @@ public sealed class DocxSanitizationService
         string partPath,
         DocxPartKind kind,
         PseudonymMap pseudonyms,
-        ICollection<DocxReplacementRecord> replacements)
+        ICollection<DocxReplacementRecord> replacements,
+        ICollection<DocxStructuralAction> structuralActions)
     {
         XDocument document;
 
@@ -261,6 +294,11 @@ public sealed class DocxSanitizationService
         {
             return false;
         }
+
+        ApplyStructuralSanitization(
+            document,
+            partPath,
+            structuralActions);
 
         var nodes = document
             .DescendantNodes()
@@ -321,6 +359,138 @@ public sealed class DocxSanitizationService
         return true;
     }
 
+    private void ApplyStructuralSanitization(
+        XDocument document,
+        string partPath,
+        ICollection<DocxStructuralAction> structuralActions)
+    {
+        if (!_options.RemoveComments)
+        {
+            return;
+        }
+
+        var markers = document
+            .Descendants()
+            .Where(element =>
+                CommentMarkerElements.Contains(element.Name.LocalName))
+            .ToArray();
+
+        if (markers.Length > 0)
+        {
+            foreach (var marker in markers)
+            {
+                marker.Remove();
+            }
+
+            structuralActions.Add(
+                new DocxStructuralAction(
+                    DocxStructuralActionKind.RemoveElement,
+                    partPath,
+                    markers.Length,
+                    "Removed Word comment marker element(s)."));
+        }
+
+        if (partPath.EndsWith(".rels", StringComparison.OrdinalIgnoreCase))
+        {
+            var relationships = document
+                .Descendants()
+                .Where(element => element.Name.LocalName == "Relationship")
+                .Where(IsCommentRelationship)
+                .ToArray();
+
+            if (relationships.Length > 0)
+            {
+                foreach (var relationship in relationships)
+                {
+                    relationship.Remove();
+                }
+
+                structuralActions.Add(
+                    new DocxStructuralAction(
+                        DocxStructuralActionKind.RemoveRelationship,
+                        partPath,
+                        relationships.Length,
+                        "Removed comment-related OOXML relationship(s)."));
+            }
+        }
+
+        if (partPath.Equals(
+                "[Content_Types].xml",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            var overrides = document
+                .Descendants()
+                .Where(element => element.Name.LocalName == "Override")
+                .Where(IsCommentContentTypeOverride)
+                .ToArray();
+
+            if (overrides.Length > 0)
+            {
+                foreach (var contentTypeOverride in overrides)
+                {
+                    contentTypeOverride.Remove();
+                }
+
+                structuralActions.Add(
+                    new DocxStructuralAction(
+                        DocxStructuralActionKind.RemoveContentTypeOverride,
+                        partPath,
+                        overrides.Length,
+                        "Removed comment-related content-type override(s)."));
+            }
+        }
+    }
+
+    private static bool IsCommentPackagePart(string partPath) =>
+        partPath.StartsWith(
+            "word/comments",
+            StringComparison.OrdinalIgnoreCase) ||
+        partPath.Equals(
+            "word/people.xml",
+            StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsCommentRelationship(XElement relationship)
+    {
+        var type = relationship
+            .Attributes()
+            .FirstOrDefault(attribute =>
+                attribute.Name.LocalName == "Type")
+            ?.Value;
+
+        if (string.IsNullOrWhiteSpace(type))
+        {
+            return false;
+        }
+
+        return type.Contains(
+                   "/comments",
+                   StringComparison.OrdinalIgnoreCase) ||
+               type.EndsWith(
+                   "/people",
+                   StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsCommentContentTypeOverride(XElement contentTypeOverride)
+    {
+        var partName = contentTypeOverride
+            .Attributes()
+            .FirstOrDefault(attribute =>
+                attribute.Name.LocalName == "PartName")
+            ?.Value;
+
+        if (string.IsNullOrWhiteSpace(partName))
+        {
+            return false;
+        }
+
+        return partName.StartsWith(
+                   "/word/comments",
+                   StringComparison.OrdinalIgnoreCase) ||
+               partName.Equals(
+                   "/word/people.xml",
+                   StringComparison.OrdinalIgnoreCase);
+    }
+
     private static void CopyEntry(
         ZipArchiveEntry sourceEntry,
         ZipArchiveEntry targetEntry)
@@ -328,13 +498,5 @@ public sealed class DocxSanitizationService
         using var source = sourceEntry.Open();
         using var target = targetEntry.Open();
         source.CopyTo(target);
-    }
-
-    private static void ResetIfSeekable(Stream stream)
-    {
-        if (stream.CanSeek)
-        {
-            stream.Position = 0;
-        }
     }
 }

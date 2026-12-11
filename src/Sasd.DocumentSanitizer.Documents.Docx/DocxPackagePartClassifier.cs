@@ -123,5 +123,6 @@ internal static class DocxPackagePartClassifier
             DocxPartKind.ExtendedProperties or
             DocxPartKind.CustomProperties or
             DocxPartKind.CustomXml or
+            DocxPartKind.Relationships or
             DocxPartKind.OtherXml;
 }
