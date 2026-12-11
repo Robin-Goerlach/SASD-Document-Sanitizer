@@ -51,22 +51,22 @@ public sealed class DocxInspector
 
             foreach (var entry in archive.Entries)
             {
-                var path = NormalizePath(entry.FullName);
-                var kind = Classify(path);
-                features |= FeaturesFromKind(kind);
+                var partPath = DocxPackagePartClassifier.NormalizePath(entry.FullName);
+                var kind = DocxPackagePartClassifier.Classify(partPath);
+                features |= DocxPackagePartClassifier.FeaturesFromKind(kind);
 
                 string? searchableText = null;
 
-                if (IsXml(kind, path))
+                if (DocxPackagePartClassifier.IsXml(kind, partPath))
                 {
                     if (entry.Length > _options.MaxXmlEntryBytes)
                     {
                         errors.Add(
-                            $"XML part '{path}' is {entry.Length} bytes and exceeds the {_options.MaxXmlEntryBytes}-byte inspection limit.");
+                            $"XML part '{partPath}' is {entry.Length} bytes and exceeds the {_options.MaxXmlEntryBytes}-byte inspection limit.");
                     }
                     else
                     {
-                        var parsed = ReadXmlPart(entry, path);
+                        var parsed = ReadXmlPart(entry, partPath);
                         searchableText = parsed.SearchableText;
                         features |= parsed.Features;
                         externalTargets.AddRange(parsed.ExternalTargets);
@@ -80,7 +80,7 @@ public sealed class DocxInspector
 
                 parts.Add(
                     new DocxPartInspection(
-                        path,
+                        partPath,
                         kind,
                         entry.Length,
                         searchableText));
@@ -163,24 +163,8 @@ public sealed class DocxInspector
                 features |= DocxFeatureFlags.ExternalRelationships;
             }
 
-            var textValues = document
-                .DescendantNodes()
-                .OfType<XText>()
-                .Select(node => node.Value)
-                .Where(value => !string.IsNullOrWhiteSpace(value));
-
-            var attributeValues = document
-                .Descendants()
-                .Attributes()
-                .Select(attribute => attribute.Value)
-                .Where(value => !string.IsNullOrWhiteSpace(value));
-
-            var searchableText = string.Join(
-                "\n",
-                textValues.Concat(attributeValues));
-
             return new ParsedXmlPart(
-                searchableText,
+                DocxXmlText.BuildSearchableText(document),
                 features,
                 externalTargets,
                 null);
@@ -194,115 +178,6 @@ public sealed class DocxInspector
                 $"XML part '{path}' could not be inspected completely: {ex.Message}");
         }
     }
-
-    private static DocxPartKind Classify(string path)
-    {
-        if (path.Equals("word/document.xml", StringComparison.OrdinalIgnoreCase))
-        {
-            return DocxPartKind.MainDocument;
-        }
-
-        if (path.StartsWith("word/header", StringComparison.OrdinalIgnoreCase) &&
-            path.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
-        {
-            return DocxPartKind.Header;
-        }
-
-        if (path.StartsWith("word/footer", StringComparison.OrdinalIgnoreCase) &&
-            path.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
-        {
-            return DocxPartKind.Footer;
-        }
-
-        if (path.StartsWith("word/comments", StringComparison.OrdinalIgnoreCase))
-        {
-            return DocxPartKind.Comments;
-        }
-
-        if (path.Equals("word/footnotes.xml", StringComparison.OrdinalIgnoreCase))
-        {
-            return DocxPartKind.Footnotes;
-        }
-
-        if (path.Equals("word/endnotes.xml", StringComparison.OrdinalIgnoreCase))
-        {
-            return DocxPartKind.Endnotes;
-        }
-
-        if (path.Equals("docProps/core.xml", StringComparison.OrdinalIgnoreCase))
-        {
-            return DocxPartKind.CoreProperties;
-        }
-
-        if (path.Equals("docProps/app.xml", StringComparison.OrdinalIgnoreCase))
-        {
-            return DocxPartKind.ExtendedProperties;
-        }
-
-        if (path.Equals("docProps/custom.xml", StringComparison.OrdinalIgnoreCase))
-        {
-            return DocxPartKind.CustomProperties;
-        }
-
-        if (path.StartsWith("customXml/", StringComparison.OrdinalIgnoreCase))
-        {
-            return DocxPartKind.CustomXml;
-        }
-
-        if (path.EndsWith(".rels", StringComparison.OrdinalIgnoreCase))
-        {
-            return DocxPartKind.Relationships;
-        }
-
-        if (path.StartsWith("word/embeddings/", StringComparison.OrdinalIgnoreCase))
-        {
-            return DocxPartKind.EmbeddedObject;
-        }
-
-        if (path.StartsWith("word/media/", StringComparison.OrdinalIgnoreCase))
-        {
-            return DocxPartKind.Media;
-        }
-
-        if (path.Equals("word/vbaProject.bin", StringComparison.OrdinalIgnoreCase))
-        {
-            return DocxPartKind.MacroProject;
-        }
-
-        if (path.StartsWith("_xmlsignatures/", StringComparison.OrdinalIgnoreCase))
-        {
-            return DocxPartKind.DigitalSignature;
-        }
-
-        return path.EndsWith(".xml", StringComparison.OrdinalIgnoreCase)
-            ? DocxPartKind.OtherXml
-            : DocxPartKind.OtherBinary;
-    }
-
-    private static DocxFeatureFlags FeaturesFromKind(DocxPartKind kind) =>
-        kind switch
-        {
-            DocxPartKind.CoreProperties or
-            DocxPartKind.ExtendedProperties or
-            DocxPartKind.CustomProperties => DocxFeatureFlags.Metadata,
-            DocxPartKind.Comments => DocxFeatureFlags.Comments,
-            DocxPartKind.CustomXml => DocxFeatureFlags.CustomXml,
-            DocxPartKind.EmbeddedObject => DocxFeatureFlags.EmbeddedObjects,
-            DocxPartKind.MacroProject => DocxFeatureFlags.Macros,
-            DocxPartKind.DigitalSignature => DocxFeatureFlags.DigitalSignatures,
-            _ => DocxFeatureFlags.None
-        };
-
-    private static bool IsXml(DocxPartKind kind, string path) =>
-        kind is not (
-            DocxPartKind.EmbeddedObject or
-            DocxPartKind.Media or
-            DocxPartKind.MacroProject) &&
-        (path.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) ||
-         path.EndsWith(".rels", StringComparison.OrdinalIgnoreCase));
-
-    private static string NormalizePath(string path) =>
-        path.Replace('\\', '/').TrimStart('/');
 
     private sealed record ParsedXmlPart(
         string? SearchableText,
