@@ -236,6 +236,15 @@ static async Task<int> SanitizeDocxAsync(string[] commandArgs)
                         category = item.Replacement.Category.ToString(),
                         token = item.Replacement.Token,
                         detector = item.Replacement.DetectorId
+                    }),
+                structuralActionCount = result.StructuralActions.Count,
+                structuralActions = result.StructuralActions
+                    .Select(action => new
+                    {
+                        kind = action.Kind.ToString(),
+                        part = action.PartPath,
+                        count = action.Count,
+                        description = action.Description
                     })
             },
             verification = new
@@ -478,6 +487,6 @@ static void PrintHelp()
 
         Security note:
           Person-name/entity review and dedicated removal of risky DOCX features
-          are still under development.
+          beyond simple tracked changes are still under development.
         """);
 }
