@@ -19,7 +19,7 @@ Develop SASD Document Sanitizer as a local-first privacy gateway that produces v
 
 ## Current development scope
 
-Phase 0/1 focuses on a dependency-light .NET 8 core and a CLI proof of concept for UTF-8 text/Markdown.
+Phase 1 now includes a dependency-light .NET 8 core, CLI, DOCX package inspection, verified DOCX rewriting, comment removal and conservative simple tracked-change normalization.
 
 High-confidence automatic detectors:
 - e-mail addresses
@@ -30,12 +30,13 @@ High-confidence automatic detectors:
 A conservative phone-number detector exists for future reviewed workflows but is not enabled by default.
 
 Next priorities:
-1. Review model and decision state
-2. DOCX extractor/transformer
-3. DOCX hidden-content inventory
-4. independent container-level verification
+1. DOCX metadata policy and author/last-editor sanitization
+2. advanced tracked-change and hidden-text handling
+3. Custom XML / external relationship policy
+4. interactive review UI and reviewed phone-number workflow
 5. local semantic NER and entity resolution
-6. PDF and OCR pipeline
+6. encrypted reversible mapping vault
+7. PDF and OCR pipeline
 
 ## Coding principles
 
