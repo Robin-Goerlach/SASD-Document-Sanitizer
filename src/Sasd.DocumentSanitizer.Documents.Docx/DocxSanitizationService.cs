@@ -317,7 +317,7 @@ public sealed class DocxSanitizationService
                 CloseOutput = false
             });
 
-        document.Save(writer, SaveOptions.DisableFormatting);
+        document.Save(writer);
         return true;
     }
 
